@@ -1,0 +1,30 @@
+{
+  "name": "onyx",
+  "version": "26.22.0",
+  "description": "Onyx IDE",
+  "author": "OnyxAuthor",
+  "main": "main.js",
+  "scripts": {
+    "dist": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "io.github.onyxauthor.onyx",
+    "productName": "Onyx",
+    "files": [
+      "main.js",
+      "onyx.html",
+      "icon.png"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "icon.png"
+    },
+    "portable": {
+      "artifactName": "Onyx.exe"
+    }
+  }
+}
