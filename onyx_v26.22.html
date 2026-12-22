@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onyx — интерпретатор</title>
+<style>
+:root{--page:#181818;--bg:#1e1e1e;--panel:#252526;--con:#151517;--line:#3c3c3c;--text:#cccccc;--dim:#858585;--acc:#4ec9b0;--accfg:#fff;--err:#f48771;--tc:#6a9955;--ts:#ce9178;--tk:#c586c0;--tb:#dcdcaa;--tn:#b5cea8;--tm:#569cd6;--tv:#9cdcfe;--to:#d4d4d4;--title:#323233;--sb:#007acc;--btn:#238636;--btnh:#2ea043;--b2:#3a3d41;--b2h:#45494e;--mono:ui-monospace,Consolas,"Cascadia Code","JetBrains Mono",Menlo,monospace}
+[data-theme=light]{--page:#e9e9e9;--bg:#ffffff;--panel:#f3f3f3;--con:#f6f6f6;--line:#d4d4d4;--text:#3b3b3b;--dim:#6f6f6f;--acc:#00796b;--accfg:#fff;--err:#c72e0f;--tc:#008000;--ts:#a31515;--tk:#af00db;--tb:#795e26;--tn:#098658;--tm:#0000ff;--tv:#001080;--to:#3b3b3b;--title:#dddddd;--sb:#007acc;--btn:#1a7f37;--btnh:#116329;--b2:#e5e5e5;--b2h:#d6d6d6}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#79797980 transparent}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:6px 12px;flex-wrap:wrap;background:var(--title);border-bottom:1px solid var(--line)}
+h1{margin:0;font:600 14px "Segoe UI",system-ui,sans-serif;letter-spacing:.3px}
+.sub{color:var(--dim);font-size:12px}
+.bar{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button,select{font:inherit;font-size:14px;color:var(--text);background:var(--b2);border:1px solid transparent;border-radius:8px;padding:5px 14px;cursor:pointer}
+button:hover:not(:disabled),select:hover{background:var(--b2h)}
+button:disabled{opacity:.4;cursor:default}
+button.run{background:var(--btn);color:#fff}
+button.run:hover:not(:disabled){background:var(--btnh)}
+:focus-visible{outline:1px solid var(--acc);outline-offset:-1px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:300px 1fr;gap:10px;padding:10px}
+.side{display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pane{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.work{display:grid;grid-template-rows:minmax(0,3fr) minmax(0,2fr);gap:10px;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:none;border-bottom:1px solid transparent;color:var(--dim);padding:8px 4px}
+.tabs button:hover:not(:disabled){background:none;color:var(--text)}
+.tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--acc)}
+.sp{flex:1;overflow:auto;padding:14px 16px}
+.sp[hidden]{display:none}
+.sp h3{margin:20px 0 8px;font-size:13px;color:var(--acc)}
+.sp h3:first-child{margin-top:0}
+.sp ul{margin:0;padding-left:18px}.sp li{margin:5px 0}
+.pane.haserr{border-color:var(--err)}
+details{margin:0 0 10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+details:last-child{border-bottom:0}
+summary{cursor:pointer;color:var(--acc);font-weight:600;list-style:none;padding:2px 0;margin-bottom:8px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸  "}
+details[open]>summary::before{content:"▾  "}
+#tip{position:fixed;z-index:40;max-width:300px;padding:6px 10px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:13px;pointer-events:none;box-shadow:0 4px 14px #0006}
+#tip[hidden]{display:none}
+.sp code{font:12.5px var(--mono);background:var(--bg);padding:1px 5px;border-radius:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px 12px}.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
+.chip i{width:12px;height:12px;border-radius:4px;border:1px solid var(--line)}
+.er{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:12.5px}
+.er b{font:12px var(--mono);color:var(--err);font-weight:400}
+.sn{display:block;width:100%;text-align:left;margin:0 0 8px;padding:8px 10px;background:var(--bg);border-color:var(--line)}
+.sn:hover:not(:disabled){background:var(--bg);border-color:var(--acc)}
+.sn b{display:block;font-size:13px;font-weight:600;margin-bottom:3px}
+.sn pre{margin:0;font:12px/1.45 var(--mono);color:var(--dim);white-space:pre-wrap}
+.ri{display:flex;gap:6px;margin-bottom:8px}.ri .sn{margin:0;flex:1}.ri .x{padding:0 10px}
+.ph{display:flex;align-items:center;gap:10px;padding:0 10px 0 0;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;color:var(--dim);min-height:35px}
+.tab{display:flex;align-items:center;height:35px;padding:0 16px;background:var(--bg);color:var(--text);border-top:1px solid var(--acc);border-right:1px solid var(--line);margin-bottom:-1px}
+.ph button{padding:4px 12px;font-size:13px}
+.acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.edw{flex:1;display:flex;min-height:0;background:var(--bg)}
+#gut{font:var(--fs,14px)/1.6 var(--mono);width:52px;text-align:right;padding:12px 16px 12px 0;margin:0;color:var(--dim);overflow:hidden;white-space:pre;user-select:none}
+.code{position:relative;flex:1;min-width:0}
+#hl,#ed{position:absolute;inset:0;font:var(--fs,14px)/1.6 var(--mono);padding:12px 14px 12px 4px;margin:0;white-space:pre;tab-size:4;border:0}
+#hl{overflow:hidden;pointer-events:none;color:var(--text)}
+#ed{resize:none;outline:0;background:transparent;color:transparent;caret-color:var(--text);overflow:auto}
+#ed::selection{background:color-mix(in srgb,var(--acc) 30%,transparent)}
+#gut .e{color:var(--err);font-weight:700}
+.c{color:var(--tc);font-style:italic}.s{color:var(--ts)}.k{color:var(--tk)}.b{color:var(--tb)}.v{color:var(--tv)}.n{color:var(--tn)}.o{color:var(--to)}.m{color:var(--tm)}
+#con{flex:1;overflow:auto;padding:10px 16px;font:var(--fs,14px)/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;background:var(--con);outline:0}
+#con:empty::before{content:"Здесь появится вывод программы. Запуск: Ctrl+Enter";color:var(--dim);font-style:italic}
+.err{color:var(--err)}
+.err[data-line]{cursor:pointer;text-decoration:underline dotted}
+.cin{all:unset;min-width:14ch;border-bottom:1px solid var(--acc);color:var(--text);font:inherit}
+footer{display:flex;gap:18px;padding:4px 14px;margin:0 10px 10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--dim);font-size:12px}
+footer #pos{margin-left:auto}
+#toast{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:var(--panel);color:var(--text);border:1px solid var(--line);padding:8px 16px;border-radius:10px;font-size:13px;z-index:50;box-shadow:0 4px 14px #0006}
+#toast[hidden]{display:none}
+.win{position:fixed;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 10px 30px #0008;max-width:96vw}
+.wt{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 4px 12px;font-size:13px;cursor:move;background:var(--title);border-bottom:1px solid var(--line);touch-action:none}
+.wt button{padding:0 8px;line-height:20px}
+.wb{position:relative;overflow:auto;max-height:75vh}
+.wb canvas{display:block;background:var(--con)}
+.wtx{position:absolute;inset:0;padding:6px 8px;font:13px/1.4 var(--mono);white-space:pre-wrap;pointer-events:none}
+@media(max-width:900px){body{height:auto;min-height:100%}main{display:flex;flex-direction:column}.side{max-height:42vh}.work{display:flex;flex-direction:column}.pane{height:62vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Onyx</h1><span class="sub">учебный язык, интерпретатор</span>
+  <div class="bar">
+    <select id="ex" aria-label="Примеры"><option value="">Примеры</option><option value="hello">Привет и цикл</option><option value="game">Угадай число</option><option value="draw">Окно и холст</option></select>
+    <button id="theme">Тема</button>
+    <button id="stop" disabled>Стоп</button>
+    <button id="run" class="run">Запустить (Ctrl+Enter)</button>
+  </div>
+</header>
+<main>
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-t="rules">Правила</button>
+      <button role="tab" aria-selected="false" data-t="cmds">Команды</button>
+      <button role="tab" aria-selected="false" data-t="rec">Мои</button>
+    </div>
+    <div class="sp" id="p-rules">
+      <details open><summary>Основы</summary>
+      <ul>
+        <li>Арифметика идёт слева направо без приоритетов: <code>2 + 3 * 4</code> даёт 20.</li>
+        <li>Дроби пишутся через точку: <code>2.5</code>. Унарный минус: <code>-5</code>.</li>
+        <li>Присваивание <code>==</code>, равно <code>=}</code>, не равно <code>{=</code>.</li>
+        <li>В <code>if</code> и <code>else if</code> нужен <code>this</code>, в <code>until then</code> он не нужен.</li>
+        <li>Тело блока пишется с отступом в 4 пробела, иначе будет ErrorIndent.</li>
+        <li>Комментарии только через <code>#</code>.</li>
+        <li><code>quantity[N]</code> повторяет print, input, perform и delay.time.</li>
+        <li>Размер окна в мм, имя окна после создания пишется без кавычек.</li>
+        <li>В <code>command(...)</code> нельзя <code>if</code>, <code>until then</code> и вложенный <code>command</code>.</li>
+      </ul>
+      </details><details><summary>Цвета</summary><div class="chips" id="chips"></div></details>
+      <details><summary>Ошибки</summary><div class="er" id="errs"></div></details>
+    </div>
+    <div class="sp" id="p-cmds" hidden><p style="color:var(--dim);margin:0 0 12px">Нажмите на команду, и она вставится в код.</p></div>
+    <div class="sp" id="p-rec" hidden></div>
+  </aside>
+  <div class="work">
+    <section class="pane">
+      <div class="ph"><span class="tab">программа.onyx</span>
+        <div class="acts"><button id="pst">Вставить</button><button id="cpy">Копировать</button><button id="cle">Очистить</button><button id="sv">Сохранить</button><button id="dl">Скачать .onyx</button><button id="op">Открыть</button><button id="fm" aria-label="Меньше шрифт">A−</button><button id="fp" aria-label="Больше шрифт">A+</button><input type="file" id="fi" accept=".onyx,.txt" hidden></div></div>
+      <div class="edw"><pre id="gut">1</pre><div class="code"><pre id="hl" aria-hidden="true"></pre><textarea id="ed" spellcheck="false" wrap="off" aria-label="Код Onyx"></textarea></div></div>
+    </section>
+    <section class="pane">
+      <div class="ph"><span class="tab">Консоль</span><div class="acts"><button id="clr">Очистить консоль</button></div></div>
+      <div id="con" tabindex="0" aria-live="polite"></div>
+    </section>
+  </div>
+</main>
+<footer><span id="st">готово</span><span>Onyx</span><span id="pos">Стр 1, стлб 1</span></footer><div id="desk"></div><div id="toast" hidden></div><div id="tip" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const COL={'&1':'#e5484d','&2':'#f5c542','&3':'#4c8dff','&4':'#f4f4f5','&5':'#000','2&1':'#f08a24','3&2':'#3fb950','3&1':'#9b5de5','4&5':'#8b8b93','1&4':'#f6a5c0','3&4':'#8fd3f4'};
+const LBL={Syntax:'Ошибка синтаксиса',Unknown:'Неизвестная команда',Recursion:'Слишком глубокая рекурсия'};
+class OErr extends Error{}
+class Stop extends Error{}
+const E=n=>new OErr(n);
+let FN=new Map(),W=new Map(),L=new Map(),WIN=new Map(),S={d:0,run:false,stop:false,cancel:null,active:null,wn:0};
+const con=$('#con');
+const fmt=v=>typeof v==='number'?String(+v.toPrecision(12)):Array.isArray(v)?'['+v.map(x=>typeof x==='string'?x:fmt(x)).join(', ')+']':(v&&v.cmd)?'[команда]':String(v);
+const col=r=>{r=r.trim();if(!COL[r])throw E('Color');return COL[r]};
+const cnt=v=>{if(typeof v!=='number')throw E('Calculation');return Math.max(0,Math.min(Math.floor(v),100000))};
+const chk=()=>{if(S.stop)throw new Stop};
+const sleep=ms=>new Promise((res,rej)=>{const t=setTimeout(()=>{S.cancel=null;res()},ms);S.cancel=()=>{clearTimeout(t);rej(new Stop)}});
+const tick=()=>new Promise(r=>setTimeout(r,0));
+function out(t,color,cls,target){const el=target||con,s=document.createElement('span');s.textContent=t;if(color)s.style.color=color;if(cls)s.className=cls;el.appendChild(s);if(!target){while(con.childNodes.length>6000)con.firstChild.remove();con.scrollTop=con.scrollHeight}}
+function readLine(){return new Promise((res,rej)=>{const i=document.createElement('input');i.className='cin';con.appendChild(i);i.focus();S.cancel=()=>{i.remove();rej(new Stop)};i.onkeydown=e=>{if(e.key==='Enter'){const v=i.value;i.remove();S.cancel=null;out(v+'\n');res(v)}}})}
+function readKey(){return new Promise((res,rej)=>{const h=e=>{if(['Shift','Control','Alt','Meta'].includes(e.key))return;if(!/TEXTAREA|INPUT/.test(e.target.tagName))e.preventDefault();document.removeEventListener('keydown',h);S.cancel=null;res(e.key)};document.addEventListener('keydown',h);S.cancel=()=>{document.removeEventListener('keydown',h);rej(new Stop)}})}
+
+/* ---------- выражения ---------- */
+function parseExpr(src,mode){
+  let p=0;
+  const ws=()=>{while(src[p]===' '||src[p]==='\t')p++};
+  const at=s=>{ws();return src.startsWith(s,p)};
+  const eat=s=>{if(at(s)){p+=s.length;return true}return false};
+  const need=s=>{if(!eat(s))throw E('Syntax')};
+  const kw=w=>{ws();if(src.startsWith(w,p)&&/[\s(]/.test(src[p+w.length]||' ')){p+=w.length;return true}return false};
+  const name=()=>{const i=src.indexOf(')',p);if(i<0)throw E('Syntax');const n=src.slice(p,i);p=i+1;return n};
+  const num=s=>parseFloat(s);
+  const orE=()=>{let l=andE();while(kw('or'))l=['or',l,andE()];return l};
+  const andE=()=>{let l=notE();while(kw('and'))l=['and',l,notE()];return l};
+  const notE=()=>kw('not')?['not',notE()]:cmpE();
+  const cmpE=()=>{const l=arith();ws();for(const o of ['=}','{=','>=','<=','>','<'])if(src.startsWith(o,p)){p+=o.length;return['cmp',o,l,arith()]}return l};
+  const arith=()=>{let l=un();for(;;){ws();const c=src[p];if(c&&'+-*/^'.includes(c)){p++;l=['bin',c,l,un()]}else return l}};
+  const un=()=>{ws();if(src[p]==='-'){p++;return['neg',un()]}return prim()};
+  const prim=()=>{
+    ws();const r=src.slice(p);let m;
+    if(m=r.match(/^\d+(?:\.\d+)?/)){p+=m[0].length;return['n',num(m[0])]}
+    if(r[0]==='"'){const e=src.indexOf('"',p+1);if(e<0)throw E('Syntax');const s=src.slice(p+1,e);p=e+1;return['s',s]}
+    if(r[0]==='('){p++;const e=orE();need(')');return e}
+    if(r[0]==='['){p++;const it=[];if(!eat(']')){do{it.push(orE())}while(eat(','));need(']')}return['arr',it]}
+    if(r.startsWith('word(')){p+=5;return['w',name()]}
+    if(r.startsWith('list(')){p+=5;const n=name();if(src[p]==='['){p++;const i=orE();need(']');return['idx',n,i]}return['l',n]}
+    if(m=r.match(/^(length|upper|lower)\(/)){p+=m[0].length;const e=orE();need(')');return[m[1],e]}
+    if(m=r.match(/^random\.number\(\s*(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)\s*\)/)){p+=m[0].length;return['rn',num(m[1]),num(m[2])]}
+    if(r.startsWith('random.item(')){p+=12;const e=orE();need(')');return['ri',e]}
+    if(m=r.match(/^console\.input\.key\(\)/)){p+=m[0].length;return['key']}
+    if(m=r.match(/^console\.input\((num\(\))?\)/)){p+=m[0].length;return['in',!!m[1]]}
+    if(r.startsWith('connect(')){p+=8;const a=prim(),b=prim();need(')');return['conn',a,b]}
+    throw E('Syntax')};
+  let res;
+  if(mode==='pair'){const a=prim();res=[a,orE()]}else res=orE();
+  ws();if(p<src.length)throw E('Syntax');
+  return res}
+const isN=v=>typeof v==='number';
+const bool=v=>{if(typeof v!=='boolean')throw E('Calculation');return v};
+async function ev(n){
+  switch(n[0]){
+  case'n':case's':return n[1];
+  case'w':if(!W.has(n[1]))throw E('Deleted');return W.get(n[1]);
+  case'l':if(!L.has(n[1]))throw E('List');return L.get(n[1]);
+  case'idx':{const a=await ev(['l',n[1]]),i=await ev(n[2]);if(!Number.isInteger(i))throw E('Calculation');if(i<0||i>=a.length)throw E('List');return a[i]}
+  case'arr':{const r=[];for(const x of n[1])r.push(await ev(x));return r}
+  case'length':{const v=await ev(n[1]);return Array.isArray(v)?v.length:fmt(v).length}
+  case'upper':{return fmt(await ev(n[1])).toUpperCase()}
+  case'lower':{return fmt(await ev(n[1])).toLowerCase()}
+  case'rn':{let[a,b]=[n[1],n[2]];if(a>b)[a,b]=[b,a];return Number.isInteger(a)&&Number.isInteger(b)?Math.floor(Math.random()*(b-a+1))+a:+(a+Math.random()*(b-a)).toFixed(2)}
+  case'ri':{const a=await ev(n[1]);if(!Array.isArray(a)||!a.length)throw E('List');return a[Math.floor(Math.random()*a.length)]}
+  case'key':return await readKey();
+  case'in':{const s=await readLine();if(!n[1])return s;const v=s.trim();if(v===''||isNaN(+v))throw E('Calculation');return +v}
+  case'conn':{const a=await ev(n[1]),b=await ev(n[2]);if(!Array.isArray(a)||!Array.isArray(b))throw E('List');return a.concat(b)}
+  case'neg':{const v=await ev(n[1]);if(!isN(v))throw E('Calculation');return-v}
+  case'bin':{const l=await ev(n[2]),r=await ev(n[3]),o=n[1];
+    if(o==='+')return isN(l)&&isN(r)?l+r:fmt(l)+fmt(r);
+    if(!isN(l)||!isN(r))throw E('Calculation');
+    if(o==='-')return l-r;if(o==='*')return l*r;
+    if(o==='/'){if(r===0)throw E('Calculation');return l/r}
+    if(l===0&&r<0)throw E('Calculation');const x=Math.pow(l,r);if(isNaN(x))throw E('Calculation');return x}
+  case'cmp':{const l=await ev(n[2]),r=await ev(n[3]),o=n[1];
+    if(!((isN(l)&&isN(r))||(typeof l==='string'&&typeof r==='string')))throw E('Calculation');
+    return o==='=}'?l===r:o==='{='?l!==r:o==='>'?l>r:o==='<'?l<r:o==='>='?l>=r:l<=r}
+  case'and':{if(!bool(await ev(n[1])))return false;return bool(await ev(n[2]))}
+  case'or':{if(bool(await ev(n[1])))return true;return bool(await ev(n[2]))}
+  case'not':return!bool(await ev(n[1]));
+  }}
+const truth=async ast=>bool(await ev(ast));
+
+/* ---------- команды ---------- */
+function mods(s){let color=null,q=null,m;for(let i=0;i<2;i++){if(m=s.match(/\s+quantity\[([^\]]*)\]\s*$/)){q=m[1];s=s.slice(0,m.index)}else if(m=s.match(/\s+color\[([^\]]*)\]\s*$/)){color=m[1];s=s.slice(0,m.index)}}return{s,color,q}}
+async function pa(inner){const{s,color,q}=mods(inner);const v=s.trim()===''?'':fmt(await ev(parseExpr(s)));return{v,c:color==null?null:col(color),n:q==null?1:cnt(await ev(parseExpr(q)))}}
+const getWin=nm=>{const w=WIN.get(nm);if(!w)throw E('Window');return w};
+function makeWin(nm,wmm,hmm){
+  const px=v=>Math.max(40,Math.min(Math.round(v*3.78),1600));
+  const el=document.createElement('div');el.className='win';el.hidden=true;
+  el.innerHTML='<div class="wt"><span></span><button aria-label="Закрыть">×</button></div><div class="wb"><canvas></canvas><div class="wtx"></div></div>';
+  el.querySelector('span').textContent=nm;
+  const cv=el.querySelector('canvas');cv.width=px(wmm);cv.height=px(hmm);
+  const w={el,cv,ctx:cv.getContext('2d'),tx:el.querySelector('.wtx'),open:false};
+  const off=(S.wn++%6)*28;el.style.left=(80+off)+'px';el.style.top=(110+off)+'px';
+  el.querySelector('button').onclick=()=>{el.hidden=true;w.open=false;if(S.active===w)S.active=null};
+  const wt=el.querySelector('.wt');
+  wt.onpointerdown=e=>{if(e.target.tagName==='BUTTON')return;const r=el.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;wt.setPointerCapture(e.pointerId);wt.onpointermove=m=>{el.style.left=Math.max(0,m.clientX-dx)+'px';el.style.top=Math.max(0,m.clientY-dy)+'px'};wt.onpointerup=()=>{wt.onpointermove=null}};
+  $('#desk').appendChild(el);WIN.set(nm,w)}
+const nums=async toks=>{const a=[];for(const k of toks){const v=await ev(parseExpr(k));if(!isN(v))throw E('Calculation');a.push(v)}return a};
+async function ex(t){
+  let m;
+  if(m=t.match(/^console\.(print|write)\((.*)\)$/)){const{v,c,n}=await pa(m[2]);for(let i=0;i<n;i++)out(v+(m[1]==='print'?'\n':''),c);return}
+  if(t==='clear.console'){con.textContent='';return}
+  if(t==='stop.program')throw new Stop;
+  if(m=t.match(/^func\(([^)]*)\)$/)){const f=FN.get(m[1].trim());if(!f)throw E('Deleted');if((S.fd||0)>=300)throw E('Recursion');S.fd=(S.fd||0)+1;const d=S.d;S.d=0;try{await run(f)}finally{S.d=d;S.fd--}return}
+  if(t==='interrupt'||t==='skip'){if(!S.d)throw E('Cycle');return t==='interrupt'?'break':'skip'}
+  if(m=t.match(/^\{?delay\.time\((.*?)\)(?:\(quantity\[(.+)\]\))?\}?$/)){
+    const d=m[1].trim().match(/^(-?\d+(?:\.\d+)?)(ms|s|m)$/);if(!d)throw E('Time');
+    const ms=parseFloat(d[1])*{ms:1,s:1000,m:60000}[d[2]];
+    const n=m[2]==null?1:cnt(await ev(parseExpr(m[2])));for(let i=0;i<n;i++){if(ms>0)await sleep(ms);chk()}return}
+  if(m=t.match(/^\{?perform\(word\(([^)]*)\)\)(?:\(quantity\[(.+)\]\))?\}?$/)){
+    const v=W.get(m[1]);if(!W.has(m[1]))throw E('Deleted');if(!v||!v.cmd)throw E('Calculation');
+    const n=m[2]==null?1:cnt(await ev(parseExpr(m[2])));for(let i=0;i<n;i++)for(const c of v.cmd){chk();await ex(c)}return}
+  if(m=t.match(/^delete\((word|list)\(([^)]*)\)\)$/)){if(m[1]==='word'){if(!W.delete(m[2]))throw E('Deleted')}else if(!L.delete(m[2]))throw E('List');return}
+  if(m=t.match(/^(add|remove)\((.*)\)$/)){
+    const[a,b]=parseExpr(m[2],'pair');if(a[0]!=='l')throw E('Syntax');const ls=await ev(a),v=await ev(b);
+    if(m[1]==='add'){ls.push(v);return}
+    if(!Number.isInteger(v))throw E('Calculation');if(v<0||v>=ls.length)throw E('List');ls.splice(v,1);return}
+  if(m=t.match(/^change\(list\(([^)]*)\)\[(.+)\]\)\s*==\s*(.*)$/)){
+    const ls=await ev(['l',m[1]]),i=await ev(parseExpr(m[2]));if(!Number.isInteger(i))throw E('Calculation');if(i<0||i>=ls.length)throw E('List');ls[i]=await ev(parseExpr(m[3]));return}
+  if(m=t.match(/^connect\((\S+)\s+(\S+)\)$/)){
+    const a=m[1],b=m[2];if(!W.has(a)||!W.has(b))throw E('Deleted');const va=W.get(a),vb=W.get(b);
+    if(va&&va.cmd&&vb&&vb.cmd)va.cmd=va.cmd.concat(vb.cmd);else W.set(a+b,fmt(va)+fmt(vb));return}
+  if(m=t.match(/^window\.new\("(.*?)"\s+size\[(.*?)\]\)$/)){
+    const k=m[2].trim().split(/\s+/);if(k.length!==2)throw E('Syntax');const[w,h]=await nums(k);if(w<=0||h<=0)throw E('Calculation');
+    if(WIN.has(m[1]))throw E('Window');makeWin(m[1],w,h);return}
+  if(m=t.match(/^window\.(open|close|delete)\((.*)\)$/)){
+    const nm=m[2].trim(),w=getWin(nm);
+    if(m[1]==='open'){w.el.hidden=false;w.open=true;S.active=w}
+    else{w.el.hidden=true;w.open=false;if(S.active===w)S.active=[...WIN.values()].reverse().find(x=>x.open&&x!==w)||null;if(m[1]==='delete'){w.el.remove();WIN.delete(nm)}}return}
+  if(m=t.match(/^\{window\((.*?)\)print\((.*)\)\}$/)){const w=getWin(m[1].trim());if(!w.open)throw E('Window');const{v,c,n}=await pa(m[2]);for(let i=0;i<n;i++)out(v+'\n',c,null,w.tx);return}
+  if(t==='canvas.clear'){if(!S.active)throw E('Canvas');S.active.ctx.clearRect(0,0,S.active.cv.width,S.active.cv.height);return}
+  if(m=t.match(/^canvas\.(rect|square|circle|line)\((.*)\)$/)){
+    const w=S.active;if(!w)throw E('Canvas');const k=m[1],{s,color}=mods(m[2]),tk=s.trim().split(/\s+/),c=color==null?'#f4f4f5':col(color);
+    let full=true;if(k!=='line'){const md=tk.shift();if(md!=='compl'&&md!=='count')throw E('Syntax');full=md==='compl'}
+    const a=await nums(tk);if(a.length!==(k==='rect'||k==='line'?4:3))throw E('Syntax');
+    const x=w.ctx;x.fillStyle=x.strokeStyle=c;x.lineWidth=1.5;
+    if(k==='rect'||k==='square'){const[X,Y,A,B]=a;full?x.fillRect(X,Y,A,B??A):x.strokeRect(X+.5,Y+.5,A,B??A)}
+    else{x.beginPath();if(k==='circle'){x.arc(a[0],a[1],Math.abs(a[2]),0,7);full?x.fill():x.stroke()}else{x.moveTo(a[0],a[1]);x.lineTo(a[2],a[3]);x.stroke()}}return}
+  if(m=t.match(/^((?:(?:word|list)\([^)]*\)\s*)+)(==|=)\s*(.*)$/)){
+    const names=[...m[1].matchAll(/(word|list)\(([^)]*)\)/g)].map(x=>[x[1],x[2]]),rhs=m[3];let mm;
+    if(m[2]==='='&&(mm=rhs.match(/^command\((.*)\)$/))){if(names.length!==1||names[0][0]!=='word')throw E('Syntax');W.set(names[0][1],{cmd:[mm[1].trim()]});return}
+    if(mm=rhs.match(/^\{console\.input\((num\(\))?\)\(quantity\[(.+)\]\)\}$/)){
+      const n=cnt(await ev(parseExpr(mm[2])));if(n!==names.length||names.some(x=>x[0]!=='word'))throw E('Variable');
+      const parts=(await readLine()).trim().split(/\s+/);if(parts.length<n)throw E('Variable');
+      names.forEach((x,i)=>{let v=parts[i];if(mm[1]){v=+v;if(isNaN(v))throw E('Calculation')}W.set(x[1],v)});return}
+    const v=await ev(parseExpr(rhs));if(names.length!==1)throw E('Variable');
+    if(names[0][0]==='list'){if(!Array.isArray(v))throw E('Calculation');L.set(names[0][1],v)}else W.set(names[0][1],v);return}
+  let ast;try{ast=parseExpr(t)}catch(e){throw E('Unknown')}await ev(ast)}
+
+/* ---------- блоки ---------- */
+function build(L2){
+  let i=0;
+  const block=ind=>{const r=[];while(i<L2.length&&L2[i].ind>=ind){if(L2[i].ind>ind){const ln=L2[i].no;while(i<L2.length&&L2[i].ind>ind)i++;r.push({t:'bad',line:ln});continue}r.push(stmt())}return r};
+  const body=ind=>i<L2.length&&L2[i].ind>ind?block(L2[i].ind):null;
+  function stmt(){
+    const l=L2[i++],t=l.text;let m;
+    if(m=t.match(/^if this (.*?)\s*:$/)){
+      const nd={t:'if',line:l.no,br:[{c:m[1],b:body(l.ind)}]};
+      while(i<L2.length&&L2[i].ind===l.ind){const l2=L2[i];let m2;
+        if(m2=l2.text.match(/^else if this (.*?)\s*:$/)){i++;nd.br.push({c:m2[1],b:body(l2.ind)})}
+        else if(/^else ofter\s*:$/.test(l2.text)){i++;nd.br.push({c:null,b:body(l2.ind)});break}
+        else break}
+      return nd}
+    if(m=t.match(/^func\(([^)]*)\)\s*:$/))return{t:'func',name:m[1].trim(),line:l.no,b:body(l.ind)};
+    if(m=t.match(/^until then (.*?)\s*:$/))return{t:'loop',c:m[1],line:l.no,b:body(l.ind)};
+    return{t:'s',text:t,line:l.no}}
+  return block(0)}
+function showErr(e,line){const n=e instanceof OErr?(LBL[e.message]||'Error'+e.message):'Внутренняя ошибка: '+e.message;out(n+' (строка '+line+')\n',null,'err');con.lastChild.dataset.line=line;S.ec=(S.ec||0)+1;con.parentElement.classList.add('haserr');errs.add(line);nl()}
+async function run(nodes){
+  for(const n of nodes){chk();
+    try{
+      if(n.t==='bad')throw E('Indent');
+      if(n.t==='s'){const r=await ex(n.text);if(r)return r}
+      else if(n.t==='func'){if(!n.b)throw E('Indent');FN.set(n.name,n.b)}
+      else if(n.t==='if'){if(n.br.some(b=>!b.b))throw E('Indent');for(const b of n.br){let ok=true;if(b.c!==null)ok=await truth(b.ast||(b.ast=parseExpr(b.c)));if(ok){const r=await run(b.b);if(r)return r;break}}}
+      else{if(!n.b)throw E('Indent');S.d++;try{let k=0;const ast=parseExpr(n.c);while(await truth(ast)){if(++k%100===0){await tick()}chk();const r=await run(n.b);if(r==='break')break}}finally{S.d--}}
+    }catch(e){if(e instanceof Stop)throw e;showErr(e,n.line)}}}
+function prepare(src){
+  const r=[];src.split('\n').forEach((raw,k)=>{
+    let q=false,cut=raw.length;for(let i=0;i<raw.length;i++){if(raw[i]==='"')q=!q;else if(raw[i]==='#'&&!q){cut=i;break}}
+    const s=raw.slice(0,cut).replace(/\s+$/,'');if(!s.trim())return;
+    const lead=s.match(/^[ \t]*/)[0].replace(/\t/g,'    ').length;r.push({ind:lead,text:s.trim(),no:k+1})});
+  return r}
+async function runProg(){
+  if(S.running)return;
+  FN=new Map();W=new Map();L=new Map();WIN.forEach(w=>w.el.remove());WIN=new Map();S={d:0,running:true,stop:false,cancel:null,active:null,wn:0};
+  con.parentElement.classList.remove('haserr');errs.clear();nl();const t0=performance.now();con.textContent='';ui(true);con.focus();
+  try{await run(build(prepare($('#ed').value)))}catch(e){if(!(e instanceof Stop))out('Внутренняя ошибка: '+e.message+'\n',null,'err')}
+  S.running=false;S.cancel=null;ui(false,S.stop,((performance.now()-t0)/1000).toFixed(2)+' с'+(S.ec?', ошибок: '+S.ec:''))}
+function ui(on,stopped,info){$('#run').disabled=on;$('#stop').disabled=!on;$('#st').textContent=on?'выполняется…':(stopped?'остановлено':'готово')+(info?', '+info:'')}
+
+/* ---------- интерфейс ---------- */
+const ed=$('#ed'),gut=$('#gut');
+const EX={
+hello:`# Onyx: пример
+word(name) == "мир"
+console.print("Привет, " + word(name) color[3&2])
+list(items) == ["меч", "щит", "зелье"]
+word(i) == 0
+until then word(i) < length(list(items)) :
+    console.print(word(i) + ": " + list(items)[word(i)])
+    word(i) == word(i) + 1
+console.write("█" quantity[10] color[&2])
+console.print("")
+`,
+game:`word(secret) == random.number(1-10)
+word(guess) == 0
+until then word(guess) {= word(secret) :
+    console.print("Угадай число от 1 до 10" color[3&4])
+    word(guess) == console.input(num())
+    if this word(guess) > word(secret) :
+        console.print("Меньше")
+    else if this word(guess) < word(secret) :
+        console.print("Больше")
+    else ofter :
+        console.print("Угадал!" color[3&2])
+`,
+draw:`window.new("Onyx" size[80 60])
+window.open(Onyx)
+canvas.rect(compl 10 10 60 40 color[&3])
+canvas.circle(compl 150 80 25 color[&2])
+canvas.line(0 0 300 220 color[&4])
+canvas.square(count 20 120 40 color[3&2])
+{window(Onyx)print("Привет" color[&1])}
+`};
+const errs=new Set(),hl=$('#hl');
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const TOK=/(#.*)|("[^"]*"?)|(\b(?:else if this|else ofter|if this|until then|interrupt|skip|func|command|perform|delete|connect|add|remove|change)\b)|(\b(?:console\.input\.key|console\.input|console\.print|console\.write|clear\.console|stop\.program|window\.(?:new|open|close|delete)|canvas\.(?:clear|rect|square|circle|line)|random\.(?:number|item)|delay\.time|length|upper|lower|num|window|print)\b)|(\b(?:word|list)(?=\())|(\b\d+(?:\.\d+)?\b)|(=\}|\{=|==|>=|<=)|(\b(?:and|or|not|compl|count|size|color|quantity)\b)/g;
+const CL=['c','s','k','b','v','n','o','m'];
+function paint(src){let r='',last=0,m;TOK.lastIndex=0;while((m=TOK.exec(src))){r+=esc(src.slice(last,m.index));let k=1;while(m[k]===undefined)k++;r+='<span class="'+CL[k-1]+'">'+esc(m[0])+'</span>';last=TOK.lastIndex}return r+esc(src.slice(last))+'\n '}
+const nl=()=>{const n=ed.value.split('\n').length;gut.innerHTML=Array.from({length:n},(_,i)=>'<span'+(errs.has(i+1)?' class="e"':'')+'>'+(i+1)+'</span>').join('\n');hl.innerHTML=paint(ed.value)};
+ed.value=EX.hello;nl();
+ed.oninput=()=>{errs.clear();nl()};ed.onscroll=()=>{gut.scrollTop=ed.scrollTop;hl.scrollTop=ed.scrollTop;hl.scrollLeft=ed.scrollLeft};
+ed.onkeydown=e=>{
+  if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();document.execCommand('insertText',false,'    ')}
+  else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();runProg()}
+  else if(e.key==='Enter'&&!e.shiftKey&&ed.selectionStart===ed.selectionEnd){
+    e.preventDefault();const p=ed.selectionStart,ls=ed.value.lastIndexOf('\n',p-1)+1,line=ed.value.slice(ls,p);
+    const add=/:\s*$/.test(line.replace(/#.*$/,''))?'    ':'';
+    document.execCommand('insertText',false,'\n'+line.match(/^ */)[0]+add)}};
+con.addEventListener('click',e=>{const t=e.target.closest('[data-line]');if(!t)return;const n=+t.dataset.line,ls=ed.value.split('\n');let a=0;for(let i=0;i<n-1;i++)a+=ls[i].length+1;ed.focus();ed.setSelectionRange(a,a+(ls[n-1]||'').length);ed.scrollTop=Math.max(0,(n-4)*parseFloat(getComputedStyle(ed).lineHeight))});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&e.target!==ed){e.preventDefault();runProg()}});
+$('#run').onclick=runProg;
+$('#stop').onclick=()=>{S.stop=true;if(S.cancel)S.cancel()};
+$('#clr').onclick=()=>{con.textContent=''};
+$('#ex').onchange=e=>{if(EX[e.target.value]){ed.value=EX[e.target.value];nl()}e.target.value=''};
+const root=document.documentElement;
+root.dataset.theme='dark';
+$('#theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark'};
+/* ---------- боковая панель ---------- */
+const NAMES={'&1':'красный','&2':'жёлтый','&3':'синий','&4':'белый','&5':'чёрный','2&1':'оранжевый','3&2':'зелёный','3&1':'фиолетовый','4&5':'серый','1&4':'розовый','3&4':'голубой'};
+$('#chips').innerHTML=Object.keys(NAMES).map(k=>'<span class="chip"><i style="background:'+COL[k]+'"></i><code>'+k+'</code>'+NAMES[k]+'</span>').join('');
+const ERR=[['ErrorCalculation','арифметика, сравнение, индекс'],['ErrorVariable','переменных не столько, сколько quantity'],['ErrorDeleted','переменной или функции нет'],['ErrorList','нет списка или индекса'],['ErrorCycle','interrupt или skip вне цикла'],['ErrorTime','delay.time без единицы'],['ErrorColor','неверный код цвета'],['ErrorWindow','окно не создано или закрыто'],['ErrorCanvas','нет открытого окна для холста'],['ErrorIndent','у блока нет отступа']];
+$('#errs').innerHTML=ERR.map(e=>'<b>'+e[0]+'</b><span>'+e[1]+'</span>').join('');
+const TIPS=[
+['Вывод','console.print("Привет")'],
+['Цвет и повтор','console.print("Текст" color[&2] quantity[3])'],
+['Без переноса','console.write("█" quantity[10])'],
+['Ввод строки','word(name) == console.input()'],
+['Ввод числа','word(x) == console.input(num())'],
+['Клавиша','word(key) == console.input.key()'],
+['Переменная','word(x) == 5'],
+['Список','list(items) == ["меч", "щит"]'],
+['Условие','if this word(x) > 5 :\n    console.print("Много")\nelse ofter :\n    console.print("Мало")'],
+['Цикл','word(i) == 1\nuntil then word(i) <= 5 :\n    console.print(word(i))\n    word(i) == word(i) + 1'],
+['Функция','func(name) :\n    console.print("Привет")\n\nfunc(name)'],
+['Команда как значение','word(hi) = command(console.print("Привет"))\nperform(word(hi))'],
+['Случайное число','word(n) == random.number(1-10)'],
+['Пауза','delay.time(1s)'],
+['Окно','window.new("Окно" size[100 80])\nwindow.open(Окно)\n{window(Окно)print("Привет")}'],
+['Холст','canvas.rect(compl 10 10 50 30 color[&1])']];
+function ins(code){ed.focus();const p=ed.selectionStart;if(p>0&&ed.value[p-1]!=='\n')code='\n'+code;document.execCommand('insertText',false,code+'\n')}
+const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+TIPS.forEach(([n,c])=>{const b=mk('button','sn');b.append(mk('b',null,n),mk('pre',null,c));b.onclick=()=>ins(c);$('#p-cmds').append(b)});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['rules','cmds','rec'].forEach(k=>{$('#p-'+k).hidden=k!==b.dataset.t})});
+let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},2200)};
+const RK='onyx-recent';
+const rec=()=>{try{return JSON.parse(localStorage.getItem(RK))||[]}catch(e){return[]}};
+const putRec=a=>{try{localStorage.setItem(RK,JSON.stringify(a));return true}catch(e){return false}};
+function drawRec(){
+  const box=$('#p-rec');box.textContent='';const a=rec();
+  if(!a.length){const p=mk('p',null,'Пока пусто. Нажмите «Сохранить» над редактором, и программа появится здесь.');p.style.color='var(--dim)';box.append(p);return}
+  a.forEach((r,i)=>{const row=mk('div','ri'),b=mk('button','sn');
+    b.append(mk('b',null,r.t),mk('pre',null,new Date(r.ts).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
+    b.onclick=()=>{ed.value=r.code;nl()};
+    const x=mk('button','x','×');x.setAttribute('aria-label','Удалить');x.onclick=()=>{const l=rec();l.splice(i,1);putRec(l);drawRec()};
+    row.append(b,x);box.append(row)})}
+drawRec();
+$('#sv').onclick=()=>{const code=ed.value;if(!code.trim())return toast('Нечего сохранять');
+  const first=code.split('\n').find(l=>l.trim())||'';const l=rec().filter(r=>r.code!==code);
+  l.unshift({t:first.replace(/^#\s*/,'').slice(0,32)||'Без названия',code,ts:Date.now()});
+  toast(putRec(l.slice(0,12))?'Сохранено во вкладке «Мои»':'Браузер не даёт сохранить');drawRec()};
+$('#cpy').onclick=()=>{navigator.clipboard.writeText(ed.value).then(()=>toast('Код скопирован'),()=>toast('Не удалось скопировать'))};
+$('#pst').onclick=()=>{navigator.clipboard.readText().then(t=>{ed.focus();document.execCommand('insertText',false,t)},()=>toast('Браузер не дал прочитать буфер, вставьте через Ctrl+V'))};
+$('#cle').onclick=()=>{if(!ed.value.trim()||confirm('Очистить редактор?')){ed.value='';nl();ed.focus()}};
+const pos=()=>{const t=ed.value.slice(0,ed.selectionStart).split('\n');$('#pos').textContent='Стр '+t.length+', стлб '+(t[t.length-1].length+1)};['keyup','click','input'].forEach(v=>ed.addEventListener(v,pos));
+
+/* ---------- размер шрифта, файлы, подсказки ---------- */
+let FS=14;try{FS=+localStorage.getItem('onyx-fs')||14}catch(e){}
+const setFS=v=>{FS=Math.max(11,Math.min(26,v));document.documentElement.style.setProperty('--fs',FS+'px');try{localStorage.setItem('onyx-fs',FS)}catch(e){}};
+setFS(FS);$('#fm').onclick=()=>setFS(FS-1);$('#fp').onclick=()=>setFS(FS+1);
+$('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ed.value],{type:'text/plain;charset=utf-8'}));a.download='программа.onyx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Файл скачан')};
+$('#op').onclick=()=>$('#fi').click();
+$('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{ed.value=t;errs.clear();nl();toast('Открыто: '+f.name)});e.target.value=''};
+const HINT={'=}':'равно (сравнение)','{=':'не равно','==':'присваивание: word(x) == 5','>=':'больше или равно','<=':'меньше или равно',
+'if this':'условие, слово this обязательно','else if this':'иначе если','else ofter':'иначе','until then':'цикл: пока условие истинно','interrupt':'выйти из цикла','skip':'пропустить итерацию цикла',
+'func':'func(имя) : объявляет функцию, func(имя) вызывает','command':'сохраняет команду в переменную','perform':'выполняет сохранённую команду','delete':'удаляет переменную или список','connect':'склеивает строки, списки или команды','add':'добавляет элемент в конец списка','remove':'удаляет элемент списка по индексу','change':'меняет элемент списка по индексу',
+'console.print':'печатает и переводит строку','console.write':'печатает без перевода строки','console.input':'читает строку, с num() читает число','console.input.key':'читает одну клавишу','clear.console':'очищает консоль','stop.program':'останавливает программу',
+'random.number':'случайное число в диапазоне A-B','random.item':'случайный элемент списка','delay.time':'пауза: 2s, 500ms, 1m','length':'длина списка или строки','upper':'верхний регистр','lower':'нижний регистр','num':'читать как число',
+'word':'переменная: word(x)','list':'список: list(x)','color':'цвет текста: &1 красный, 3&2 зелёный','quantity':'повторить N раз','size':'размер окна в мм: size[Ш В]','compl':'залитая фигура','count':'только контур','and':'логическое И','or':'логическое ИЛИ','not':'логическое НЕ',
+'window':'окно','print':'вывод текста в окно','window.new':'создаёт окно','window.open':'открывает окно','window.close':'закрывает окно','window.delete':'удаляет окно','canvas.clear':'очищает холст','canvas.rect':'прямоугольник: режим x y ширина высота','canvas.square':'квадрат: режим x y сторона','canvas.circle':'круг: режим x y радиус','canvas.line':'линия: x1 y1 x2 y2'};
+const tip=$('#tip'),mctx=document.createElement('canvas').getContext('2d');
+ed.addEventListener('mousemove',e=>{
+  const cs=getComputedStyle(ed),r=ed.getBoundingClientRect();
+  mctx.font=cs.fontSize+' '+cs.fontFamily;
+  const cw=mctx.measureText('M').width,lh=parseFloat(cs.lineHeight);
+  const col=Math.floor((e.clientX-r.left-parseFloat(cs.paddingLeft)+ed.scrollLeft)/cw),row=Math.floor((e.clientY-r.top-parseFloat(cs.paddingTop)+ed.scrollTop)/lh);
+  const line=ed.value.split('\n')[row];let h=null;
+  if(line!==undefined&&col>=0){TOK.lastIndex=0;let m;while((m=TOK.exec(line))){if(m.index>col)break;if(col<m.index+m[0].length){let k=1;while(m[k]===undefined)k++;if(![1,2,6].includes(k))h=HINT[m[0]]||null;break}}}
+  if(h){tip.textContent=h;tip.hidden=false;tip.style.left=Math.min(e.clientX+14,innerWidth-310)+'px';tip.style.top=(e.clientY+18)+'px'}else tip.hidden=true});
+['mouseleave','scroll','keydown'].forEach(v=>ed.addEventListener(v,()=>{tip.hidden=true}));
+</script>
+</body>
+</html>
